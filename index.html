@@ -378,6 +378,14 @@ function resetCommitReveal() {
  document.getElementById("cr-result").style.display = "none"
 }
 
+// The node returns the newest beacon it can verify. Verified beacons trail the
+// chain head by two blocks (the signatures for beacon N arrive in block N + 2),
+// so count from the head: a reveal block counted from the beacon could already
+// exist when the guess is locked, and then the outcome is not hidden.
+function chainHead(latest) {
+ return latest.verified ? latest.height + 2 : latest.height
+}
+
 async function commitReveal() {
  var min = parseInt(document.getElementById("inp-cr-min").value)
  var max = parseInt(document.getElementById("inp-cr-max").value)
@@ -406,7 +414,7 @@ async function commitReveal() {
   return
  }
 
- var commitHeight = latest.height
+ var commitHeight = chainHead(latest)
  var revealHeight = commitHeight + wait
 
  // Show pending state
@@ -425,13 +433,14 @@ async function commitReveal() {
   var check = await cmd("vrfLatestBeacon", [])
   if (!check || check.error) return
 
-  var current = check.height
-  var elapsed = current - commitHeight
+  var current = chainHead(check)
+  var elapsed = Math.max(0, current - commitHeight)
   var pct = Math.min(100, Math.round((elapsed / wait) * 100))
   document.getElementById("cr-progress-bar").style.width = pct + "%"
   document.getElementById("cr-progress-text").textContent = "Block " + current + " / " + revealHeight
 
-  if (current >= revealHeight) {
+  // Reveal once the beacon itself is verified, not just produced.
+  if (check.height >= revealHeight) {
    clearInterval(crPollTimer)
    crPollTimer = null
    document.getElementById("cr-status").textContent = "Revealing..."
@@ -502,7 +511,7 @@ async function playOverUnder(guess) {
   return
  }
 
- var commitHeight = latest.height
+ var commitHeight = chainHead(latest)
  var revealHeight = commitHeight + 2
 
  document.getElementById("ou-setup").style.display = "none"
@@ -519,13 +528,14 @@ async function playOverUnder(guess) {
   var check = await cmd("vrfLatestBeacon", [])
   if (!check || check.error) return
 
-  var current = check.height
-  var elapsed = current - commitHeight
+  var current = chainHead(check)
+  var elapsed = Math.max(0, current - commitHeight)
   var pct = Math.min(100, Math.round((elapsed / 2) * 100))
   document.getElementById("ou-progress-bar").style.width = pct + "%"
   document.getElementById("ou-progress-text").textContent = "Block " + current + " / " + revealHeight
 
-  if (current >= revealHeight) {
+  // Reveal once the beacon itself is verified, not just produced.
+  if (check.height >= revealHeight) {
    clearInterval(ouPollTimer)
    ouPollTimer = null
 
